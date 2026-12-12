@@ -19,9 +19,9 @@ Copy `backend/.env.example` to `backend/.env` and set `AI_API_KEY`. Keep provide
 
 ## Render deployment
 
-The backend serves the frontend and API from one Node web service. Set `NODE_ENV=production` and `DATA_DIR` to the mounted persistent disk path (for example, `/var/data`) so account and sync data survive restarts. Store `AI_API_KEY` as a Render secret only if you want to enable AI.
+The repository includes a Render Blueprint (`render.yaml`) for a free demo. It serves the frontend and API from one Node web service and uses `/tmp/studymate-data` for account and sync storage.
 
-Render's free web service does not provide a persistent disk; account and cloud-sync data stored on its local filesystem can be lost when the service restarts or redeploys. Use a paid service with a persistent disk for durable account storage. Never commit `.env` files or `backend/data/`.
+Render's free service may sleep, and its filesystem is ephemeral; account and cloud-sync data can be lost on restart or redeploy. For durable account storage, use a paid service with a persistent disk and set `DATA_DIR` to that disk's mount path (for example, `/var/data`). Store `AI_API_KEY` as a Render secret only if you want to enable AI. Never commit `.env` files or `backend/data/`.
 
 ## Project layout
 

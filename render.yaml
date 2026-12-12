@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: studymate-ai
+    runtime: node
+    plan: free
+    buildCommand: node --check backend/server.js
+    startCommand: node backend/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/studymate-data
