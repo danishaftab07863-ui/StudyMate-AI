@@ -1,0 +1,17 @@
+{
+  "name": "StudyMate AI",
+  "short_name": "StudyMate",
+  "description": "A personal study and productivity workspace",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0d14",
+  "theme_color": "#0b0d14",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

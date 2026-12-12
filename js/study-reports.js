@@ -375,11 +375,9 @@
         if (!page) return;
 
         document.querySelectorAll(".page").forEach(item => {
-            item.style.display = "none";
             item.classList.remove("active");
         });
 
-        page.style.display = "block";
         page.classList.add("active");
 
         document.querySelectorAll(".nav-link").forEach(link => {
@@ -440,7 +438,6 @@
         const page = document.createElement("div");
         page.id = "study-reports";
         page.className = "page";
-        page.style.display = "none";
         page.innerHTML = getPageHTML();
 
         pageContent.appendChild(page);

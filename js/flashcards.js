@@ -38,7 +38,14 @@
     function loadCards() {
         try {
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            return Array.isArray(saved) ? saved : [];
+            if (!Array.isArray(saved)) return [];
+
+            return saved.map(card => ({
+                ...card,
+                mastered: Boolean(card.mastered),
+                intervalDays: Number(card.intervalDays) || 0,
+                nextReview: card.nextReview || null
+            }));
         } catch (error) {
             console.error("Could not load flashcards:", error);
             return [];
@@ -205,6 +212,14 @@
                         ${card.mastered ? "Mastered" : "Practice"}
                     </span>
                 </div>
+                ${card.nextReview ? `
+                    <span class="fc-due-label">
+                        ${new Date(card.nextReview).getTime() <= Date.now()
+                            ? "Due for review"
+                            : `Review ${new Date(card.nextReview).toLocaleDateString()}`
+                        }
+                    </span>
+                ` : ""}
 
                 <h4>${escapeHTML(card.question)}</h4>
 
@@ -342,9 +357,19 @@
         if (!card) return;
 
         card.mastered = true;
+        card.intervalDays = card.intervalDays > 0
+            ? Math.min(card.intervalDays * 2, 30)
+            : 1;
+        const nextReview = new Date();
+        nextReview.setDate(nextReview.getDate() + card.intervalDays);
+        card.nextReview = nextReview.toISOString();
 
         saveCards();
         renderAll();
+        window.StudyMateUI?.toast(
+            `Review scheduled in ${card.intervalDays} day${card.intervalDays === 1 ? "" : "s"}`,
+            "success"
+        );
     });
 
     // Mark as needing practice
@@ -354,9 +379,14 @@
         if (!card) return;
 
         card.mastered = false;
+        card.intervalDays = 0;
+        const nextReview = new Date();
+        nextReview.setDate(nextReview.getDate() + 1);
+        card.nextReview = nextReview.toISOString();
 
         saveCards();
         renderAll();
+        window.StudyMateUI?.toast("Card will repeat tomorrow");
     });
 
     // Subject filter

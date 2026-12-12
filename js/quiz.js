@@ -483,18 +483,23 @@ document.addEventListener("DOMContentLoaded", () => {
         if (selectedAnswer === question.answer) {
             score++;
 
-            feedback.textContent =
-                "Correct! Well done.";
+            feedback.textContent = "Correct! Well done.";
 
             feedback.classList.add("correct");
         } else {
             selectedButton.classList.add("incorrect");
 
-            feedback.textContent =
-                `Not quite. Correct answer: ${question.answer}`;
+            feedback.textContent = `Not quite. Correct answer: ${question.answer}`;
 
             feedback.classList.add("incorrect");
         }
+
+        const explanation = document.createElement("span");
+        explanation.className = "quiz-explanation";
+        explanation.textContent =
+            question.explanation ||
+            `Key point: ${question.answer}. Review this answer and try to explain it in your own words.`;
+        feedback.append(document.createElement("br"), explanation);
 
         scoreLive.textContent = `Score: ${score}`;
 
@@ -568,6 +573,7 @@ document.addEventListener("DOMContentLoaded", () => {
         saveHistory(history.slice(0, 30));
 
         renderHistory();
+        renderWeakTopic(history);
     }
 
     // ==========================================
@@ -657,6 +663,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
             container.appendChild(row);
         });
+    }
+
+    function renderWeakTopic(history) {
+        const target = $("#quizWeakTopic");
+        if (!target) return;
+
+        const byCategory = new Map();
+
+        history.forEach(item => {
+            if (!item.category || item.category.toLowerCase() === "all") return;
+
+            const category = item.category;
+            const scores = byCategory.get(category) || [];
+            scores.push(Number(item.percentage) || 0);
+            byCategory.set(category, scores);
+        });
+
+        let weakest = null;
+        let lowestAverage = 101;
+
+        byCategory.forEach((scores, category) => {
+            const average = scores.reduce((total, score) => total + score, 0) / scores.length;
+            if (average < lowestAverage) {
+                lowestAverage = average;
+                weakest = category;
+            }
+        });
+
+        if (weakest && lowestAverage < 70) {
+            target.hidden = false;
+            target.textContent =
+                `Recommended focus: ${weakest} (${Math.round(lowestAverage)}% average).`;
+        } else {
+            target.hidden = true;
+        }
     }
 
     // ==========================================

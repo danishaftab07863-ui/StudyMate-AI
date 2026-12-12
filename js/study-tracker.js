@@ -3,12 +3,15 @@
     "use strict";
 
     const STORAGE_KEY = "studymate_study_tracker_v1";
+    const TIMER_STATE_KEY = "studymate_study_timer_state";
     const DEFAULT_GOAL = 60;
 
     let timerInterval = null;
     let isRunning = false;
     let sessionSeconds = 0;
+    let sessionBaseSeconds = 0;
     let lastPersistedAt = null;
+    let sessionStartTime = null;
 
     const todayKey = (date = new Date()) => {
         const year = date.getFullYear();
@@ -500,13 +503,22 @@
 
         isRunning = true;
         lastPersistedAt = Date.now();
+        sessionStartTime = Date.now();
+        sessionStorage.setItem(TIMER_STATE_KEY, JSON.stringify({
+            baseSeconds: sessionBaseSeconds,
+            startedAt: sessionStartTime
+        }));
 
         timerInterval = setInterval(() => {
             const now = Date.now();
 
-            sessionSeconds = Math.floor(
-                (now - sessionStartTime) / 1000
-            );
+            sessionSeconds = sessionBaseSeconds +
+                Math.floor((now - sessionStartTime) / 1000);
+
+            sessionStorage.setItem(TIMER_STATE_KEY, JSON.stringify({
+                baseSeconds: sessionBaseSeconds,
+                startedAt: sessionStartTime
+            }));
 
             if (now - lastPersistedAt >= 10000) {
                 flushSession();
@@ -515,7 +527,6 @@
             renderAll();
         }, 1000);
 
-        sessionStartTime = Date.now();
         renderAll();
     }
 
@@ -528,6 +539,8 @@
         timerInterval = null;
         isRunning = false;
         lastPersistedAt = null;
+        sessionBaseSeconds = sessionSeconds;
+        sessionStorage.removeItem(TIMER_STATE_KEY);
 
         renderAll();
     }
@@ -536,10 +549,10 @@
         if (isRunning) pauseTimer();
 
         sessionSeconds = 0;
+        sessionBaseSeconds = 0;
+        sessionStorage.removeItem(TIMER_STATE_KEY);
         renderAll();
     }
-
-    let sessionStartTime = null;
 
     function saveGoal() {
         const input = document.getElementById("dailyGoalInput");
@@ -575,10 +588,39 @@
         window.addEventListener("beforeunload", flushSession);
     }
 
+    function restoreTimerState() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(TIMER_STATE_KEY));
+            if (!saved || !Number(saved.startedAt)) return;
+
+            isRunning = true;
+            sessionBaseSeconds = Number(saved.baseSeconds) || 0;
+            sessionStartTime = Number(saved.startedAt);
+            lastPersistedAt = sessionStartTime;
+            sessionSeconds = sessionBaseSeconds +
+                Math.floor((Date.now() - sessionStartTime) / 1000);
+
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                sessionSeconds = sessionBaseSeconds +
+                    Math.floor((now - sessionStartTime) / 1000);
+
+                if (now - lastPersistedAt >= 10000) {
+                    flushSession();
+                }
+
+                renderAll();
+            }, 1000);
+        } catch (error) {
+            console.error("Study timer restore error:", error);
+        }
+    }
+
     function initialize() {
         if (!createPage()) return;
 
         attachEvents();
+        restoreTimerState();
         renderAll();
 
         if (window.lucide) {

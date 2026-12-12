@@ -8,6 +8,9 @@ document.addEventListener("DOMContentLoaded", () => {
     let notes = Storage.get("studymate_notes", []);
     let tasks = Storage.get("studymate_tasks", []);
     let editingNoteId = null;
+    let noteDraftTimer = null;
+
+    const NOTE_DRAFT_KEY = "studymate_note_draft";
 
     // SAFE STORAGE
     function saveData() {
@@ -38,9 +41,15 @@ document.addEventListener("DOMContentLoaded", () => {
             page === "quiz" ? "Quiz Generator" :
                 page === "flashcards" ? "Flashcards" :
                     page === "planner" ? "Study Planner" :
-                        page === "notes" ? "My Notes" : "Dashboard";
+                        page === "notes" ? "My Notes" :
+                            page === "pdf" ? "PDF Reader" : "Dashboard";
 
-        $("#sidebar").classList.remove("open");
+        if (typeof setMobileMenu === "function") {
+            setMobileMenu(false);
+        } else {
+            $("#sidebar").classList.remove("open");
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     $$(".nav-link[data-page]").forEach(button => {
@@ -56,8 +65,48 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // MOBILE MENU
+    function setMobileMenu(open) {
+        const sidebar = $("#sidebar");
+        const menuButton = $("#menuToggle");
+
+        sidebar.classList.toggle("open", open);
+        menuButton.setAttribute("aria-expanded", String(open));
+        menuButton.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+
+        document.body.classList.toggle("menu-open", open);
+
+        let overlay = $("#sidebarOverlay");
+        if (!overlay) {
+            overlay = document.createElement("button");
+            overlay.id = "sidebarOverlay";
+            overlay.type = "button";
+            overlay.className = "sidebar-overlay";
+            overlay.setAttribute("aria-label", "Close menu");
+            document.body.appendChild(overlay);
+            overlay.addEventListener("click", () => setMobileMenu(false));
+        }
+
+        overlay.classList.toggle("visible", open);
+    }
+
+    $("#menuToggle").setAttribute("aria-expanded", "false");
+    $("#menuToggle").setAttribute("aria-controls", "sidebar");
+
     $("#menuToggle").addEventListener("click", () => {
-        $("#sidebar").classList.toggle("open");
+        setMobileMenu(!$("#sidebar").classList.contains("open"));
+    });
+
+    document.addEventListener("click", event => {
+        if (event.target.closest(".nav-link")) {
+            window.setTimeout(() => setMobileMenu(false), 0);
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && $("#sidebar").classList.contains("open")) {
+            setMobileMenu(false);
+            $("#menuToggle").focus();
+        }
     });
 
     // THEME
@@ -68,16 +117,38 @@ document.addEventListener("DOMContentLoaded", () => {
             ? "light" : "dark";
 
         Storage.set("studymate_theme", theme);
+        updateThemeButton(theme);
 
         refreshIcons();
     }
 
-    if (Storage.get("studymate_theme", "dark") === "light") {
+    function updateThemeButton(theme) {
+        const themeText = theme === "light" ? "Light Mode" : "Dark Mode";
+        const themeIcon = theme === "light" ? "sun" : "moon";
+
+        $("#themeToggle").setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} mode`);
+        $("#themeToggle").innerHTML =
+            `<i data-lucide="${themeIcon}"></i><span>${themeText}</span>`;
+        $("#quickTheme").setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} mode`);
+        $("#quickTheme").innerHTML = `<i data-lucide="${themeIcon}"></i>`;
+    }
+
+    const initialTheme = Storage.get("studymate_theme", "dark");
+    if (initialTheme === "light") {
         document.body.classList.add("light");
+    }
+    updateThemeButton(initialTheme);
+
+    const welcomeEyebrow = $("#welcomeEyebrow");
+    if (welcomeEyebrow) {
+        welcomeEyebrow.textContent =
+            `${new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date()).toUpperCase()} MOTIVATION ✨`;
     }
 
     $("#themeToggle").addEventListener("click", toggleTheme);
     $("#quickTheme").addEventListener("click", toggleTheme);
+
+    $("#startLearning").addEventListener("click", () => navigate("notes"));
 
     // ICON REFRESH
     function refreshIcons() {
@@ -106,6 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         renderNotes();
         renderDashboard();
+        window.StudyMateUI?.toast("Note saved", "success");
         return true;
     }
 
@@ -146,8 +218,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (saveNotes()) {
             resetNoteForm();
+            Storage.remove(NOTE_DRAFT_KEY);
         }
     });
+
+    ["noteTitle", "noteCategory", "noteContent"].forEach(id => {
+        document.getElementById(id)?.addEventListener("input", () => {
+            if (editingNoteId) return;
+
+            window.clearTimeout(noteDraftTimer);
+            noteDraftTimer = window.setTimeout(() => {
+                Storage.set(NOTE_DRAFT_KEY, {
+                    title: $("#noteTitle").value,
+                    category: $("#noteCategory").value,
+                    content: $("#noteContent").value
+                });
+            }, 400);
+        });
+    });
+
+    const savedDraft = Storage.get(NOTE_DRAFT_KEY, null);
+    if (savedDraft && !editingNoteId) {
+        $("#noteTitle").value = savedDraft.title || "";
+        $("#noteCategory").value = savedDraft.category || "Other";
+        $("#noteContent").value = savedDraft.content || "";
+    }
 
     // CANCEL EDIT
     $("#cancelEditBtn").addEventListener("click", resetNoteForm);
@@ -178,12 +273,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // DELETE NOTE
-    function deleteNote(id) {
-        const confirmed = confirm(
-            "Are you sure you want to delete this note?"
-        );
+    async function deleteNote(id) {
+        const confirmed = await (window.StudyMateUI?.confirm(
+            "Are you sure you want to delete this note?",
+            "Delete"
+        ) ?? Promise.resolve(confirm("Are you sure you want to delete this note?")));
 
         if (!confirmed) return;
+
+        const deletedIndex = notes.findIndex(item => item.id === id);
+        const deletedNote = deletedIndex >= 0 ? notes[deletedIndex] : null;
+        if (!deletedNote) return;
 
         notes = notes.filter(item => item.id !== id);
 
@@ -192,6 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         saveNotes();
+        window.StudyMateUI?.toast("Note deleted");
     }
 
     // PIN / UNPIN
@@ -432,6 +533,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const title = $("#taskInput").value.trim();
         const date = $("#taskDate").value;
+        const repeat = $("#taskRepeat")?.value || "none";
 
         if (!title || !date) return;
 
@@ -439,6 +541,7 @@ document.addEventListener("DOMContentLoaded", () => {
             id: crypto.randomUUID(),
             title,
             date,
+            repeat,
             completed: false
         });
 

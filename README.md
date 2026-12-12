@@ -1,41 +1,30 @@
-# StudyMate AI – Real AI Assistant
+# StudyMate AI
 
-## Project structure
-- Existing frontend modules are preserved.
-- `backend/` contains the secure Express API.
-- `js/ai-assistant.js` connects the chat UI to the backend.
-- The OpenAI API key is stored only in `backend/.env`.
+StudyMate AI is a browser-based study planner with an optional Node.js backend for account, sync, and AI features.
 
-## Setup (Windows PowerShell)
+## Run locally
 
-### 1. Configure backend
+Start the backend from the project root:
+
 ```powershell
-cd StudyMate-AI\backend
-npm install
-Copy-Item .env.example .env
-notepad .env
+cd backend
+npm start
 ```
-In `.env`, replace `your_api_key_here` with your own API key. Never put the key in `index.html` or any file inside the frontend.
 
-### 2. Start backend
-```powershell
-npm run dev
-```
-Backend runs at `http://localhost:5000`.
+Open `http://127.0.0.1:5000`. To serve the frontend separately during development, use a local static server on port 5500 or 5173; the backend allows those local origins by default.
 
-Check `http://localhost:5000/api/health`. It should return `{"status":"ok","configured":true}` after the key is configured.
+## Optional AI configuration
 
-### 3. Start frontend
-Open a second terminal:
-```powershell
-cd StudyMate-AI
-npx http-server -p 5500
-```
-Open `http://127.0.0.1:5500`.
-You can also use VS Code Live Server on port 5500. The backend CORS allowlist includes localhost/127.0.0.1 ports 5500 and 5173.
+Copy `backend/.env.example` to `backend/.env` and set `AI_API_KEY`. Keep provider credentials on the server and never put them in frontend files. AI provider usage may incur charges.
 
-## Notes
-- The AI API requires an API key and may incur usage charges under the provider account.
-- API access and model availability depend on the API account.
-- Chat history is stored in this browser's localStorage.
-- This starter has basic origin restrictions, request-size limits, rate limiting, and input validation. For a public deployment, add user authentication, HTTPS, per-user quotas, and persistent server-side conversation storage.
+## Render deployment
+
+The backend serves the frontend and API from one Node web service. Set `NODE_ENV=production` and `DATA_DIR` to the mounted persistent disk path (for example, `/var/data`) so account and sync data survive restarts. Store `AI_API_KEY` as a Render secret only if you want to enable AI.
+
+Render's free web service does not provide a persistent disk; account and cloud-sync data stored on its local filesystem can be lost when the service restarts or redeploys. Use a paid service with a persistent disk for durable account storage. Never commit `.env` files or `backend/data/`.
+
+## Project layout
+
+- `index.html`, `css/`, and `js/` contain the frontend.
+- `backend/server.js` is the built-in Node.js HTTP server for static files and API routes.
+- `backend/.env.example` documents optional environment variables.
